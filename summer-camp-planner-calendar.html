@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Summer Camp Calendar Planner</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#1f2937;--muted:#6b7280;--line:#d7dce5;--accent:#2563eb;--soft:#eaf1ff;--warn:#fff7ed;--bad:#fff1f2;--good:#ecfdf5}
+*{box-sizing:border-box} body{font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;margin:0;background:var(--bg);color:var(--ink)}
+header{padding:22px 24px;max-width:1400px;margin:auto} h1{margin:0 0 6px;font-size:30px} p{margin:0;color:var(--muted)}
+main{max-width:1400px;margin:auto;padding:0 24px 32px;display:grid;grid-template-columns:340px 1fr;gap:20px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 1px 4px rgba(0,0,0,.04)}
+label{display:block;font-weight:650;margin-top:12px} input,select,textarea,button{width:100%;font:inherit;border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:6px;background:#fff}
+button{background:var(--accent);color:#fff;border:0;font-weight:700;cursor:pointer} button.secondary{background:#eef2ff;color:#1e3a8a} button.danger{background:#fee2e2;color:#991b1b} button.small{padding:6px 8px;margin:0;width:auto;font-size:12px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px} .tiny{font-size:12px;color:var(--muted);margin-top:6px} .chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.chip{padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:#fff;cursor:pointer} .chip.active{background:var(--soft);border-color:var(--accent);color:#1d4ed8;font-weight:700}
+.activity{border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0;background:#fafafa} .activity strong{display:block}
+.toolbar{display:grid;grid-template-columns:1fr 160px;gap:12px;align-items:end;margin-bottom:14px}
+.calendar{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.day{min-height:155px;border:1px solid var(--line);border-radius:14px;background:#fff;overflow:hidden;display:flex;flex-direction:column}
+.dayHead{padding:8px 10px;background:#f8fafc;border-bottom:1px solid var(--line);font-weight:750;display:flex;justify-content:space-between;gap:8px}
+.dayBody{padding:8px;flex:1} .date{color:var(--muted);font-weight:500}
+.event{font-size:12px;border-radius:10px;padding:6px 7px;margin:5px 0;background:var(--warn);border:1px solid #fed7aa}
+.weekRow{margin-bottom:22px;border:1px solid var(--line);border-radius:16px;padding:12px;background:#fbfdff}
+.weekTop{display:flex;gap:12px;justify-content:space-between;align-items:center;margin:0 0 10px}
+.weekTop h2{margin:0;font-size:20px} .toggleLine{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px;white-space:nowrap} .toggleLine input{width:auto;margin:0}
+.campList{margin-top:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px}
+.camp{background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px;font-size:13px} .camp strong{display:block} .meta{color:var(--muted);font-size:12px;margin-top:3px}
+.summary{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px} .pill{font-size:12px;border-radius:999px;border:1px solid var(--line);padding:4px 8px;background:#fff}
+@media(max-width:1000px){main{grid-template-columns:1fr}.calendar{grid-template-columns:1fr}.toolbar{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+<h1>Summer Camp Calendar Planner</h1>
+<p>Add activities, then view each summer week in a calendar layout. You can show or hide camp options for each week.</p>
+</header>
+<main>
+<section>
+<h2>Add an activity</h2>
+<label>Activity name</label><input id="activityName" placeholder="Vacation, appointment, baseball camp, etc.">
+<div class="row"><div><label>Start date</label><input id="startDate" type="date"></div><div><label>End date</label><input id="endDate" type="date"></div></div>
+<label>Who?</label><select id="who"><option value="Both">Both kids</option><option value="Kindergartener">Kindergartener</option><option value="3rd grader">3rd grader</option><option value="Family">Family</option></select>
+<label>Notes</label><textarea id="notes" rows="2" placeholder="Optional"></textarea>
+<button onclick="addActivity()">Add activity</button>
+<p class="tiny">Use the same start and end date for a one-day activity.</p>
+<h2 style="margin-top:22px">Planned activities</h2>
+<div id="activityList"></div>
+<button class="danger" onclick="clearActivities()">Clear all activities</button>
+</section>
+<section>
+<div class="toolbar">
+<div>
+<h2 style="margin:0">Calendar view</h2>
+<div class="chips"><span class="chip active" data-child="all" onclick="setChild('all')">Both kids</span><span class="chip" data-child="K" onclick="setChild('K')">Kindergartener</span><span class="chip" data-child="3" onclick="setChild('3')">3rd grader</span></div>
+</div>
+<div><label>Camp time</label><select id="timeFilter" onchange="renderCalendar()"><option value="Any">Any time</option><option value="AM">AM only</option><option value="PM">PM only</option><option value="Full">Full day</option></select></div>
+</div>
+<div class="summary"><button class="small secondary" onclick="setAllWeeks(true)">Show camps all weeks</button><button class="small secondary" onclick="setAllWeeks(false)">Hide camps all weeks</button></div>
+<div id="calendarWrap" style="margin-top:16px"></div>
+</section>
+</main>
+<script>
+const weeks=[
+ {key:'2026-06-22',label:'June 22-26',start:'2026-06-22',end:'2026-06-26'},
+ {key:'2026-06-29',label:'June 29-July 3',start:'2026-06-29',end:'2026-07-03'},
+ {key:'2026-07-06',label:'July 6-10',start:'2026-07-06',end:'2026-07-10'},
+ {key:'2026-07-13',label:'July 13-17',start:'2026-07-13',end:'2026-07-17'},
+ {key:'2026-07-20',label:'July 20-24',start:'2026-07-20',end:'2026-07-24'},
+ {key:'2026-07-27',label:'July 27-31',start:'2026-07-27',end:'2026-07-31'},
+ {key:'2026-08-03',label:'August 3-7',start:'2026-08-03',end:'2026-08-07'}
+];
+const camps=[
+ // June 22-26
+ c('June 22-26','BCS','21798','Challenge Island: World Cruise STEAM Camp','K-5','AM',190,'K',5),
+ c('June 22-26','BCS','21824','Crayola Legends & Lore: Tales','K-6','AM',195,'K',6),
+ c('June 22-26','BCS','21772','Elena V Fine Arts Juniors Fashion Camp','PreK-K','AM',275,'PK','K'),
+ c('June 22-26','BCS','21897','Slime Time: Handling Sticky Situations','Ages 4-6','AM',175,'age4', 'age6'),
+ c('June 22-26','BCS','21836','PKSA Little Ninjas Karate Camp','K-3','AM',250,'K',3),
+ c('June 22-26','BCS','21911','Safety Zone','Ages 4-6','AM',175,'age4','age6'),
+ c('June 22-26','BCS','21875','Seaton Athletics Multi-Sports Camp','K-2','AM',175,'K',2),
+ c('June 22-26','BCS','21838','Preschool Cooking Camp','Ages 4-5','AM',185,'age4','age5'),
+ c('June 22-26','BCS','21795','Picture Book Creation for Kids','1-5','AM',250,1,5),
+ c('June 22-26','BCS','21786','Chess Wizards Camp','1-6','AM',345,1,6),
+ c('June 22-26','BCS','21919','Nutty Scientists: Dino Discovery Camp','1-5','AM',185,1,5),
+ c('June 22-26','BCS','21856','Tech4U: Build a Computer','3-5','AM',309,3,5),
+ c('June 22-26','BCS','21899','Handling Sticky Situations with Swim','1-5','Full',230,1,5),
+ c('June 22-26','BCS','21792','Chess Wizards Camp','1-6','Full',510,1,6),
+ c('June 22-26','BCS','21797','Challenge Island: Diners, Drive-Thrus & Dives','K-5','PM',190,'K',5),
+ c('June 22-26','BCS','21789','Chess Wizards Camp','1-6','PM',345,1,6),
+ // June 29-July 3
+ c('June 29-July 3','BCS','21800','Challenge Island: Jurassic Island STEAM Camp','K-5','AM',190,'K',5),
+ c('June 29-July 3','BCS','21773','Elena V Fine Arts Juniors Fashion Camp','PreK-K','AM',275,'PK','K'),
+ c('June 29-July 3','BCS','21809','Kidcreate Studio: Dinomania','K-4','AM',185,'K',4),
+ c('June 29-July 3','BCS','21982','Kids Empowered: A Kids World of Legos','Ages 4-6','AM',175,'age4','age6'),
+ c('June 29-July 3','BCS','21878','Nexplore: Magic Camp','K-5','AM',385,'K',5),
+ c('June 29-July 3','BCS','21839','Preschool Cooking Camp','Ages 4-5','AM',185,'age4','age5'),
+ c('June 29-July 3','BCS','21912','Safety Zone','Ages 4-6','AM',175,'age4','age6'),
+ c('June 29-July 3','BCS','21759','Elena V Fashion & Jewelry','1-8','AM',325,1,8),
+ c('June 29-July 3','BCS','21744','Fashion Design & Sewing','1-8','AM',325,1,8),
+ c('June 29-July 3','BCS','21830','Life Sports','2-4','AM',180,2,4),
+ c('June 29-July 3','BCS','21882','Nexplore: Pottery Camp','3-5','AM',385,3,5),
+ c('June 29-July 3','BCS','21920','Mr. M: Simple Machines/Engineering','3-5','AM',175,3,5),
+ c('June 29-July 3','BCS','21876','Seaton Athletics Multi-Sports','3-5','AM',175,3,5),
+ c('June 29-July 3','BCS','21799','Challenge Island: Arcade Mania','K-5','PM',190,'K',5),
+ c('June 29-July 3','BCS','21883','Nexplore: Pottery Camp','K-2','PM',385,'K',2),
+ c('June 29-July 3','BCS','21880','Nexplore: Standing Ovation Camp','K-5','PM',385,'K',5),
+ c('June 29-July 3','BCS','21877','Seaton Athletics Multi-Sports','K-2','PM',175,'K',2),
+ c('June 29-July 3','BCS','21843','Little Learners Cooking Camp','Ages 5-6','PM',185,'age5','age6'),
+ c('June 29-July 3','BCS','21827','Crayola Legends & Lore: Fables','K-6','PM',195,'K',6),
+ c('June 29-July 3','BCS','21829','Never Bored Board Games','K-3','PM',180,'K',3),
+ c('June 29-July 3','BCS','21918','Mr. M: Ooey Gooey Science','1-5','PM',175,1,5),
+ c('June 29-July 3','BCS','21922','Nutty: Homestead Adventures','1-5','PM',185,1,5),
+ c('June 29-July 3','BCS','21842','Little Learners Cooking Camp','Ages 5-6','PM',185,'age5','age6'),
+ // July 13-17
+ c('July 13-17','BCS','21802','Challenge Island: World Cruise STEAM Camp','K-5','AM',190,'K',5),
+ c('July 13-17','BCS','21955','Dream Girl: Fairy Tale Friends Dance','K-2','AM',200,'K',2),
+ c('July 13-17','BCS','21775','Fine Arts Juniors Fashion Camp','PreK-K','AM',275,'PK','K'),
+ c('July 13-17','BCS','21814','Kidcreate: Tie-Dye and Slime','K-3','AM',185,'K',3),
+ c('July 13-17','BCS','21903','Kids Empowered: Sand Art','PreK-K','AM',175,'PK','K'),
+ c('July 13-17','BCS','21889','Nexplore: Pottery Camp','K-2','AM',385,'K',2),
+ c('July 13-17','BCS','21840','Preschool Cooking Camp','Ages 4-5','AM',185,'age4','age5'),
+ c('July 13-17','BCS','21913','Safety Zone','Ages 4-6','AM',175,'age4','age6'),
+ c('July 13-17','BCS','21787','Chess Wizards Camp','1-6','AM',345,1,6),
+ c('July 13-17','BCS','21826','Crayola Legends & Lore: Fables','K-6','AM',195,'K',6),
+ c('July 13-17','BCS','21866','Skyhawks Cheer Camp','1-3','AM',210,1,3),
+ c('July 13-17','BCS','21852','Drawing Baby Animals','1-4','AM',210,1,4),
+ c('July 13-17','BCS','21793','Chess Wizards Camp','1-6','Full',510,1,6),
+ c('July 13-17','BCS','21790','Chess Wizards Camp','1-6','PM',345,1,6),
+ c('July 13-17','BCS','21803','Challenge Island: Arcade Mania','K-5','PM',190,'K',5),
+ c('July 13-17','BCS','21825','Crayola Legends & Lore: Tales','K-6','PM',195,'K',6),
+ c('July 13-17','BCS','21813','Kidcreate Studio: Candy Lab','K-3','PM',185,'K',3),
+ c('July 13-17','BCS','21844','Little Learners Cooking Camp','Ages 5-6','PM',185,'age5','age6'),
+ // July 20-24
+ c('July 20-24','BCS','21649','Kindergarten Academic Review','K','AM',450,'K','K'),
+ c('July 20-24','BCS','21804','Challenge Island: Jurassic Island','K-5','AM',190,'K',5),
+ c('July 20-24','BCS','21776','Fine Arts Juniors Fashion Camp','PreK-K','AM',275,'PK','K'),
+ c('July 20-24','BCS','21815','Kidcreate Studio: Cosmic Creators','K-3','AM',185,'K',3),
+ c('July 20-24','BCS','21905','Kids Empowered Friendship Camp','PreK-K','AM',175,'PK','K'),
+ c('July 20-24','BCS','21914','Safety Zone','Ages 4-6','AM',175,'age4','age6'),
+ c('July 20-24','BCS','21890','Seaton Athletics Multi-Sports','PreK-K','AM',175,'PK','K'),
+ c('July 20-24','BCS','21651','3rd Grade Academic Review','3','AM',450,3,3),
+ c('July 20-24','BCS','21796','Picture Book Creation for Kids','1-5','AM',250,1,5),
+ c('July 20-24','BCS','21832','Life Sports','3-6','AM',180,3,6),
+ c('July 20-24','BCS','21946','Mythic Makers: A Science Quest','1-5','AM',185,1,5),
+ c('July 20-24','BCS','21869','Skyhawks Track & Field','2-6','AM',210,2,6),
+ c('July 20-24','BCS','21854','Young Rem: African Safari Drawing','1-5','AM',210,1,5),
+ c('July 20-24','BCS','21801','Slimetopia: Diners, Drive-Thrus & Dives','K-5','PM',190,'K',5),
+ c('July 20-24','BCS','21816','Messy Fun Clay Factory','K-3','PM',185,'K',3),
+ c('July 20-24','BCS','21807','Oakland Rhythmic Gym: Defying Gravity','K-3','PM',220,'K',3),
+ c('July 20-24','BCS','21845','Little Learners Cooking Camp','Ages 5-6','PM',185,'age5','age6'),
+ c('July 20-24','BCS','21855','Young Rem: Curious Chimps','PreK-K','PM',210,'PK','K'),
+ // July 27-31
+ c('July 27-31','BCS','21777','Fine Arts Juniors Fashion Camp','PreK-K','AM',275,'PK','K'),
+ c('July 27-31','BCS','21818','Kidcreate Studio: Teeny Tiny Treats','PreK-2','AM',185,'PK',2),
+ c('July 27-31','BCS','21846','Surprize Bag Arts & Craft','Ages 4-6','AM',185,'age4','age6'),
+ c('July 27-31','BCS','21870','Skyhawks Basketball Camp','K-2','AM',210,'K',2),
+ c('July 27-31','BCS','21907','Bully Proof Yourself Camp with Swim','1-5','Full',230,1,5),
+ c('July 27-31','BCS','21763','Elena V Fashion & Jewelry','1-8','AM',325,1,8),
+ c('July 27-31','BCS','21748','Fashion Design & Sewing','1-8','AM',325,1,8),
+ c('July 27-31','BCS','21948','Nutty Scientists: Marvelous Mechanics','1-5','AM',185,1,5),
+ c('July 27-31','BCS','21893','Seaton Athletics Multi-Sports','3-5','AM',175,3,5),
+ c('July 27-31','BCS','21817','Let’s Draw, Paint & Sculpt','K-4','PM',185,'K',4),
+ c('July 27-31','BCS','21892','Seaton Athletics Multi-Sports','K-2','PM',175,'K',2),
+ // August 3-7
+ c('August 3-7','BCS','21908','Get Ready for Kindergarten','Entering K','AM',175,'K','K'),
+ c('August 3-7','BCS','21909','Back to School Tool Box Camp','K-1','AM',175,'K',1),
+ c('August 3-7','BCS','21956','Dream Girl: Under the Sea Dance','K-2','AM',200,'K',2),
+ c('August 3-7','BCS','21778','Fine Arts Juniors Fashion Camp','PreK-K','AM',275,'PK','K'),
+ c('August 3-7','BCS','21820','Kidcreate Studio: Canvas and Clay','K-4','AM',185,'K',4),
+ c('August 3-7','BCS','21847','Surprize Bag Arts & Craft','Ages 4-6','AM',185,'age4','age6'),
+ c('August 3-7','BCS','21916','Safety Zone','Ages 4-6','AM',175,'age4','age6'),
+ c('August 3-7','BCS','21895','Seaton Athletics Multi-Sports','K-2','AM',175,'K',2),
+ c('August 3-7','BCS','21788','Chess Wizards Camp','1-6','AM',345,1,6),
+ c('August 3-7','BCS','21794','Chess Wizards Camp','1-6','Full',510,1,6),
+ c('August 3-7','BCS','21910','Back to School Camp with Swimming','1-5','Full',230,1,5),
+ c('August 3-7','BCS','21764','Elena V Fashion & Jewelry','1-8','AM',325,1,8),
+ c('August 3-7','BCS','21749','Fashion Design & Sewing','1-8','AM',325,1,8),
+ c('August 3-7','BCS','21950','Nutty Scientists: Junior Chemist Lab','1-5','AM',185,1,5),
+ c('August 3-7','BCS','21873','Skyhawks Soccer Camp','2-6','AM',210,2,6),
+ c('August 3-7','BCS','21821','Kidcreate Studio: Glow-Tastic','K-4','PM',185,'K',4),
+ c('August 3-7','BCS','21808','Oakland Rhythmic: Pop Stars & Pirouettes','K-3','PM',220,'K',3)
+];
+function c(week,location,id,name,grade,time,fee,min,max){return{week,location,id,name,grade,time,fee,min,max}}
+function rank(x){if(x==='PK')return -1;if(x==='K')return 0;if(String(x).startsWith('age'))return x;return Number(x)}
+function eligible(camp, child){
+ if(child==='K'){ if(String(camp.min).startsWith('age')||String(camp.max).startsWith('age')) return camp.min<='age5' && camp.max>='age5'; return rank(camp.min)<=0 && rank(camp.max)>=0; }
+ if(child==='3') return !String(camp.min).startsWith('age') && rank(camp.min)<=3 && rank(camp.max)>=3;
+ return eligible(camp,'K') || eligible(camp,'3');
+}
+let child='all';
+let activities=JSON.parse(localStorage.getItem('summerActivities')||'[]');
+let visibleWeeks=JSON.parse(localStorage.getItem('visibleWeeks')||'{}');
+weeks.forEach(w=>{ if(visibleWeeks[w.label]===undefined) visibleWeeks[w.label]=true; });
+function fmt(d){const dt=new Date(d+'T12:00:00');return dt.toLocaleDateString(undefined,{month:'short',day:'numeric'})}
+function dayName(d){const dt=new Date(d+'T12:00:00');return dt.toLocaleDateString(undefined,{weekday:'short'})}
+function addDays(d,n){const dt=new Date(d+'T12:00:00');dt.setDate(dt.getDate()+n);return dt.toISOString().slice(0,10)}
+function setChild(x){child=x;document.querySelectorAll('.chip').forEach(ch=>ch.classList.toggle('active',ch.dataset.child===x));renderCalendar()}
+function save(){localStorage.setItem('summerActivities',JSON.stringify(activities));localStorage.setItem('visibleWeeks',JSON.stringify(visibleWeeks))}
+function addActivity(){
+ const name=activityName.value.trim(), start=startDate.value, end=endDate.value||start;
+ if(!name||!start){alert('Add an activity name and start date.');return}
+ if(end<start){alert('End date cannot be before start date.');return}
+ activities.push({name,start,end,who:who.value,notes:notes.value.trim()});save();activityName.value='';startDate.value='';endDate.value='';notes.value='';renderActivities();renderCalendar();
+}
+function clearActivities(){if(confirm('Clear all activities?')){activities=[];save();renderActivities();renderCalendar()}}
+function removeActivity(i){activities.splice(i,1);save();renderActivities();renderCalendar()}
+function overlaps(aStart,aEnd,bStart,bEnd){return aStart<=bEnd && bStart<=aEnd}
+function eventsForDay(date){return activities.filter(a=>overlaps(a.start,a.end,date,date))}
+function setWeekVisible(label,val){visibleWeeks[label]=val;save();renderCalendar()}
+function setAllWeeks(val){weeks.forEach(w=>visibleWeeks[w.label]=val);save();renderCalendar()}
+function whoFits(ca){let s=[]; if(eligible(ca,'K'))s.push('K'); if(eligible(ca,'3'))s.push('3rd'); return s.join(' + ')}
+function campsForWeek(label){const time=timeFilter.value; return camps.filter(x=>x.week===label && (time==='Any'||x.time===time) && eligible(x,child)).sort((a,b)=>a.time.localeCompare(b.time)||a.name.localeCompare(b.name));}
+function renderActivities(){activityList.innerHTML=activities.length?'':'<p class="tiny">No activities added yet.</p>';activities.forEach((a,i)=>{activityList.innerHTML+=`<div class="activity"><strong>${a.name}</strong><div>${a.start} to ${a.end} • ${a.who}</div><div class="tiny">${a.notes||''}</div><button class="secondary" onclick="removeActivity(${i})">Remove</button></div>`})}
+function renderCalendar(){
+ calendarWrap.innerHTML='';
+ weeks.forEach(w=>{
+   const list=campsForWeek(w.label); const conflicts=activities.filter(a=>overlaps(a.start,a.end,w.start,w.end));
+   let html=`<div class="weekRow"><div class="weekTop"><div><h2>${w.label}</h2><div class="summary"><span class="pill">${list.length} camp option${list.length===1?'':'s'}</span>${conflicts.length?`<span class="pill">${conflicts.length} planned activit${conflicts.length===1?'y':'ies'}</span>`:''}</div></div><label class="toggleLine"><input type="checkbox" ${visibleWeeks[w.label]?'checked':''} onchange="setWeekVisible('${w.label}',this.checked)"> Show camps this week</label></div>`;
+   html+='<div class="calendar">';
+   for(let i=0;i<5;i++){
+    const date=addDays(w.start,i); const evs=eventsForDay(date);
+    html+=`<div class="day"><div class="dayHead"><span>${dayName(date)}</span><span class="date">${fmt(date)}</span></div><div class="dayBody">${evs.length?evs.map(e=>`<div class="event"><strong>${e.name}</strong><div>${e.who}</div>${e.notes?`<div>${e.notes}</div>`:''}</div>`).join(''):'<div class="tiny">No activity added</div>'}</div></div>`;
+   }
+   html+='</div>';
+   if(visibleWeeks[w.label]){
+    if(!list.length) html+='<p class="tiny" style="margin-top:10px">No matching camps for this filter.</p>';
+    else html+='<div class="campList">'+list.map(ca=>`<div class="camp"><strong>${ca.name}</strong><div class="meta">#${ca.id} • ${ca.grade} • ${ca.time} • ${ca.location} • $${ca.fee} • Fits: ${whoFits(ca)}</div></div>`).join('')+'</div>';
+   }
+   html+='</div>'; calendarWrap.innerHTML+=html;
+ });
+}
+renderActivities();renderCalendar();
+</script>
+</body>
+</html>
